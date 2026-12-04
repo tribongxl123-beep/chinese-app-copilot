@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f2eb">
+  <meta name="description" content="Ứng dụng học Hoa ngữ Đài Loan theo chương, luyện từ vựng và chuẩn bị TOCFL A2 — dùng được offline sau khi cài.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Hoa ngữ mỗi ngày — TOCFL A2</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./data.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" data-action="navigate" data-view="home" aria-label="Về trang tổng quan">
+        <span class="brand-mark">華</span>
+        <span class="brand-copy"><strong>Học Hoa ngữ</strong><small>ĐÀI LOAN · TOCFL A2</small></span>
+      </a>
+      <div class="sidebar-label">KHÔNG GIAN HỌC</div>
+      <nav class="main-nav" aria-label="Điều hướng chính">
+        <button class="nav-link" data-action="navigate" data-view="home"><span class="nav-icon">⌂</span>Tổng quan</button>
+        <button class="nav-link" data-action="navigate" data-view="study"><span class="nav-icon">✳</span>Luyện tập</button>
+        <button class="nav-link" data-action="navigate" data-view="exercises"><span class="nav-icon">✎</span>Ứng dụng từ</button>
+        <button class="nav-link" data-action="navigate" data-view="cards"><span class="nav-icon">▤</span>Flashcard</button>
+        <button class="nav-link" data-action="navigate" data-view="dictionary"><span class="nav-icon">⌕</span>Từ điển</button>
+        <button class="nav-link" data-action="navigate" data-view="bonus"><span class="nav-icon">⌘</span>Từ vựng SPIL</button>
+        <button class="nav-link" data-action="navigate" data-view="progress"><span class="nav-icon">↗</span>Tiến độ</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="goal-card">
+          <div class="goal-top"><span class="goal-spark">✦</span><span>MỤC TIÊU</span></div>
+          <strong>TOCFL A2</strong>
+          <p>Học đều mỗi ngày, vững vàng trước tháng 4/2027.</p>
+        </div>
+        <div class="privacy-note"><span class="privacy-dot"></span>Tiến độ lưu trên thiết bị này</div>
+      </div>
+    </aside>
+
+    <main class="main-area">
+      <header class="topbar">
+        <div class="breadcrumb"><span>HỌC TẬP</span><span class="crumb-slash">/</span><strong id="page-label">Tổng quan</strong></div>
+        <div class="topbar-meta"><button id="install-app" class="install-button" type="button" data-action="install-app">Cài ứng dụng</button><button id="sound-toggle" class="sound-toggle" type="button" data-action="toggle-sound" aria-pressed="true" aria-label="Tắt hiệu ứng âm thanh"><span id="sound-icon">♫</span><span id="sound-label">Âm thanh bật</span></button><span class="streak-pill"><span>🔥</span><strong id="header-streak">0</strong><span>ngày</span></span><span class="date-label" id="today-label"></span></div>
+      </header>
+      <div id="storage-notice" class="storage-notice" role="status" hidden></div>
+      <section id="app-view" class="content-area" aria-live="polite"></section>
+      <footer class="footer-note">Đều đặn một chút mỗi ngày — 每天進步一點點</footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+</body>
+</html>

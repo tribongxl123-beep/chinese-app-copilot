@@ -29,9 +29,11 @@ Website GitHub Pages là công khai; mã giao diện và dữ liệu được t�
 - Có thể bấm vào bất kỳ chương nào đã mở trong danh sách hoặc chọn lại trong phần Luyện tập để ôn; màn hình hoàn thành cũng có nút ôn lại chương. Tiến độ mở khóa chương mới vẫn được giữ nguyên.
 - Mục **Ứng dụng từ** có hội thoại, câu điền từ và đoạn đọc ngắn theo từng chương; trả lời ở đây không làm thay đổi tiến độ thuộc từ hoặc XP. Các câu bài tập được biên soạn mới theo chủ điểm và dạng luyện tập tham khảo từ workbook.
 - Mặt trước câu hỏi là chữ Hán; sau khi chọn đáp án, ứng dụng hiện pinyin và nghĩa tiếng Việt.
+- Trong mục **Luyện tập** và nút loa của **Từ điển**, ứng dụng tải âm thanh phát âm tiếng Trung từ Google Translate TTS; cần kết nối mạng. Nếu không tải được, ứng dụng thử dùng giọng Chinese (Traditional, Taiwan) đã cài trên thiết bị. Nội dung chữ Hán được gửi đến Google để tạo âm thanh.
+- Bấm **Enter** để chuyển câu tiếp theo sau khi trả lời trong **Luyện tập** hoặc **Ứng dụng từ**.
 - Flashcard dùng để làm quen và xem ví dụ; chỉ câu trả lời trong mục **Luyện tập** mới quyết định mức hoàn thành chương.
 - Có từ điển cho các chương đã mở, phát âm bằng giọng tổng hợp của trình duyệt, bộ từ vựng bán dẫn/SPIL riêng, mục tiêu học hằng ngày, XP, chuỗi ngày và huy hiệu.
-- Mục **Tiến độ → Sao lưu và khôi phục tiến độ** tải hoặc khôi phục file JSON để chuyển tiến độ thủ công giữa các thiết bị.
+- Mục **Tiến độ → Sao lưu và khôi phục tiến độ** tải hoặc khôi phục file JSON để chuyển tiến độ thủ công giữa các thiết bị. Khi khôi phục, ứng dụng đọc lại dữ liệu từng mục đã thuộc và tự mở lại các chương liên tiếp đã hoàn thành; mục sai hoặc không thuộc bản dữ liệu hiện tại sẽ được bỏ qua thay vì làm hỏng toàn bộ file.
 - Âm thanh báo câu đúng/sai có thể bật hoặc tắt ở thanh trên cùng.
 - Tiến độ và chuỗi ngày lưu riêng trong bộ nhớ của trình duyệt trên thiết bị hiện tại; không có tài khoản, máy chủ lưu tiến độ hay đồng bộ tự động. Dùng file sao lưu để chuyển tiến độ giữa thiết bị.
 

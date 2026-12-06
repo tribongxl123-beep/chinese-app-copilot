@@ -21,6 +21,9 @@
   let storageWarning = "";
   let toastTimer;
   let audioContext = null;
+  let activeSpeechAudio = null;
+  let speechAudioWarningShown = false;
+  let speechVoiceWarningShown = false;
   let deferredInstallPrompt = null;
   let state = loadState();
   const ui = {
@@ -153,7 +156,8 @@
     const progress = Object.create(null);
     Object.keys(saved.progress).forEach(function (id) {
       const item = saved.progress[id];
-      if (!knownIds.has(id) || !item || typeof item !== "object" || Array.isArray(item) ||
+      if (!knownIds.has(id)) return;
+      if (!item || typeof item !== "object" || Array.isArray(item) ||
           !Number.isInteger(item.streak) || item.streak < 0 || typeof item.mastered !== "boolean" ||
           !Number.isFinite(item.dueAt) || item.dueAt < 0 ||
           !Number.isInteger(item.repetitions) || item.repetitions < 0) {
@@ -166,11 +170,21 @@
         repetitions: item.repetitions
       };
     });
+    knownIds.forEach(function (id) {
+      if (!progress[id]) {
+        progress[id] = {
+          streak: 0,
+          mastered: false,
+          dueAt: 0,
+          repetitions: 0
+        };
+      }
+    });
 
     const dailyItems = [];
     saved.dailyItems.forEach(function (id) {
       if (typeof id !== "string" || !knownIds.has(id) || dailyItems.indexOf(id) !== -1) {
-        throw new Error("Danh sách mục tiêu hằng ngày trong file không hợp lệ.");
+        return;
       }
       dailyItems.push(id);
     });
@@ -191,11 +205,26 @@
 
   function exportBackup() {
     try {
+      const completeProgress = Object.create(null);
+      knownProgressIds().forEach(function (id) {
+        const item = state.progress[id];
+        completeProgress[id] = item ? {
+          streak: item.streak,
+          mastered: item.mastered,
+          dueAt: item.dueAt,
+          repetitions: item.repetitions
+        } : {
+          streak: 0,
+          mastered: false,
+          dueAt: 0,
+          repetitions: 0
+        };
+      });
       const backup = {
         format: BACKUP_FORMAT,
         backupVersion: 1,
         exportedAt: new Date().toISOString(),
-        state: state
+        state: Object.assign({}, state, { progress: completeProgress })
       };
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
@@ -213,6 +242,22 @@
     }
   }
 
+  function restoreDerivedUnlock(importedProgress) {
+    let unlocked = 0;
+    for (let chapterIndex = 0; chapterIndex < curriculum.chapters.length; chapterIndex += 1) {
+      const chapter = curriculum.chapters[chapterIndex];
+      const items = chapterItems(chapter);
+      const complete = items.length > 0 && items.every(function (item) {
+        const progress = importedProgress[item.id];
+        return progress && (progress.mastered || progress.streak >= 3);
+      });
+      if (!complete) break;
+      unlocked = chapterIndex;
+      if (chapterIndex < curriculum.chapters.length - 1) unlocked = chapterIndex + 1;
+    }
+    return Math.min(unlocked, curriculum.chapters.length - 1);
+  }
+
   function importBackup(file) {
     if (file.size > 1024 * 1024) {
       notify("File sao lưu lớn hơn giới hạn 1 MB.");
@@ -228,6 +273,8 @@
           importedState.dailyDate = todayKey;
           importedState.dailyItems = [];
         }
+        const derivedUnlock = restoreDerivedUnlock(importedState.progress);
+        importedState.unlockedThrough = Math.max(importedState.unlockedThrough, derivedUnlock);
         const previousState = state;
         state = importedState;
         if (!saveState()) {
@@ -248,7 +295,10 @@
         ui.exerciseAnswer = null;
         prepareExerciseChoices();
         render();
-        notify("Đã khôi phục tiến độ trên thiết bị này.");
+        const restoredCount = Object.keys(importedState.progress).filter(function (id) {
+          return importedState.progress[id].mastered;
+        }).length;
+        notify("Đã khôi phục " + restoredCount + " mục đã thuộc và mở tới " + curriculum.chapters[state.unlockedThrough].code + ".");
       } catch (error) {
         console.error("Không thể khôi phục file sao lưu:", error);
         notify("Không thể khôi phục: " + error.message);
@@ -539,7 +589,7 @@
         '<div class="answer-reveal ' + (ui.answer.correct ? "correct-reveal" : "incorrect-reveal") + '">' +
         '<div><strong>' + (ui.answer.correct ? "Chính xác!" : "Chưa đúng — hãy ghi nhớ nhé") + '</strong>' +
         '<p>' + escapeHtml(item.hanzi) + ' · ' + escapeHtml(item.pinyin) + ' · ' + escapeHtml(item.vi) + '</p></div>' +
-        '<button class="primary-button" data-action="next-question">Câu tiếp theo →</button></div>' : "";
+        '<button class="primary-button" data-action="next-question">Câu tiếp theo → (Enter)</button></div>' : "";
       quiz = '<div class="quiz-card"><div class="quiz-topline"><span>' + escapeHtml(chapter.code) + ' · ' + escapeHtml(item.kind) + '</span>' +
         '<span>Đã thuộc ' + stats.mastered + '/' + stats.total + '</span></div>' +
         '<div class="quiz-progress-wrap"><span style="width:' + progressWidth + '%"></span></div>' +
@@ -582,7 +632,7 @@
       '<div><strong>' + (ui.exerciseAnswer === correctChoiceIndex ? "Chính xác!" : "Chưa đúng — xem lại cách dùng nhé") + '</strong>' +
       '<p><span lang="vi">' + escapeHtml(exercise.translation) + '</span><br>' +
       '<span>' + escapeHtml(exercise.pinyin) + '</span><br>' + escapeHtml(exercise.explanation) + '</p></div>' +
-      '<button class="primary-button" data-action="next-exercise">Bài tiếp theo →</button></div>' : "";
+      '<button class="primary-button" data-action="next-exercise">Bài tiếp theo → (Enter)</button></div>' : "";
     return '<div class="eyebrow">ỨNG DỤNG TỪ VỰNG · DẠNG BÀI THAM KHẢO WORKBOOK</div>' +
       '<h1 class="page-heading">Đưa từ vựng vào câu thật.</h1>' +
       '<p class="page-subtitle">Luyện hội thoại, điền câu và đọc hiểu ngắn theo chủ điểm từng bài. Nội dung câu hỏi được biên soạn mới để ôn lại từ vựng và ngữ pháp.</p>' +
@@ -603,6 +653,7 @@
     const exercise = exercises[ui.exerciseIndex % exercises.length];
     const selected = Number(choiceIndex);
     if (!exercise || !Number.isInteger(selected) || selected < 0 || selected >= ui.exerciseChoiceOrder.length) return;
+    playAnswerSound(ui.exerciseChoiceOrder[selected] === exercise.answerIndex);
     ui.exerciseAnswer = selected;
     render();
   }
@@ -637,6 +688,7 @@
     if (typeof selected !== "string") return;
     const correct = selected === item.vi;
     playAnswerSound(correct);
+    speakChinese(item.hanzi);
     const progress = itemProgress(item);
     recordStudyDay();
     if (correct) {
@@ -815,6 +867,71 @@
     }
   }
 
+  function speakChinese(text) {
+    const audioUrl = new URL("https://translate.google.com/translate_tts");
+    audioUrl.searchParams.set("ie", "UTF-8");
+    audioUrl.searchParams.set("q", text);
+    audioUrl.searchParams.set("tl", "zh-TW");
+    audioUrl.searchParams.set("client", "tw-ob");
+    if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+    if (activeSpeechAudio) {
+      activeSpeechAudio.pause();
+      activeSpeechAudio.currentTime = 0;
+    }
+
+    const audio = new Audio(audioUrl.href);
+    activeSpeechAudio = audio;
+    let fallbackStarted = false;
+    const useBrowserSpeech = function (error) {
+      if (activeSpeechAudio !== audio || fallbackStarted) return;
+      fallbackStarted = true;
+      console.error("Không thể tải âm thanh phát âm tiếng Trung:", error);
+      if (!speechAudioWarningShown) {
+        notify("Không tải được âm thanh chuẩn qua mạng; ứng dụng sẽ thử dùng giọng tiếng Trung trên thiết bị.");
+        speechAudioWarningShown = true;
+      }
+      speakChineseWithBrowser(text);
+    };
+    audio.addEventListener("error", useBrowserSpeech, { once: true });
+    audio.addEventListener("ended", function () {
+      if (activeSpeechAudio === audio) activeSpeechAudio = null;
+    }, { once: true });
+    const playback = audio.play();
+    if (playback && typeof playback.catch === "function") playback.catch(useBrowserSpeech);
+  }
+
+  function speakChineseWithBrowser(text) {
+    if (!("speechSynthesis" in window)) {
+      notify("Trình duyệt này chưa hỗ trợ phát âm. Thử mở bằng Chrome hoặc Edge.");
+      return;
+    }
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find(function (item) {
+      return /^zh-(tw|hk|mo)|^zh-hant/i.test(item.lang);
+    }) || voices.find(function (item) {
+      return /^zh/i.test(item.lang);
+    });
+    if (!voice) {
+      if (!speechVoiceWarningShown) {
+        notify("Thiết bị chưa có giọng đọc tiếng Trung. Hãy cài giọng nói Chinese (Traditional, Taiwan) trong cài đặt ngôn ngữ rồi mở lại ứng dụng.");
+        speechVoiceWarningShown = true;
+      }
+      return;
+    }
+    speechVoiceWarningShown = false;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = 0.82;
+    utterance.onerror = function (event) {
+      if (event.error === "canceled" || event.error === "interrupted") return;
+      console.error("Không thể phát giọng đọc tiếng Trung:", event.error);
+      notify("Trình duyệt không thể phát giọng đọc. Hãy thử chọn lại giọng đọc tiếng Trung trong cài đặt.");
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
   function navigate(view) {
     if (!pageNames[view]) return;
     ui.view = view;
@@ -885,15 +1002,7 @@
       render();
     }
     if (action === "speak") {
-      if (!("speechSynthesis" in window)) {
-        notify("Trình duyệt này chưa hỗ trợ phát âm. Thử mở bằng Chrome hoặc Edge.");
-      } else {
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(button.dataset.text);
-        utterance.lang = "zh-TW";
-        utterance.rate = 0.82;
-        window.speechSynthesis.speak(utterance);
-      }
+      speakChinese(button.dataset.text);
     }
     if (action === "toggle-sound") {
       state.soundEnabled = !state.soundEnabled;
@@ -913,6 +1022,19 @@
       notify("Đã xóa tiến độ trên thiết bị này.");
       render();
     }
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key !== "Enter" || event.repeat || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+    const target = event.target;
+    if (target instanceof Element && target.closest("input, select, textarea, [contenteditable='true'], a, button:not(:disabled)")) return;
+    const nextAction = ui.view === "exercises" && ui.exerciseAnswer !== null ? "next-exercise" :
+      ui.view === "study" && ui.answer !== null ? "next-question" : "";
+    if (!nextAction) return;
+    const nextButton = appView.querySelector('[data-action="' + nextAction + '"]');
+    if (!nextButton) return;
+    event.preventDefault();
+    nextButton.click();
   });
 
   document.addEventListener("change", function (event) {

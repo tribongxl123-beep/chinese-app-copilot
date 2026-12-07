@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "hoa-ngu-a2-shell-v1";
+const CACHE_NAME = "hoa-ngu-a2-shell-v2";
 const APP_FILES = [
   "./",
   "./index.html",

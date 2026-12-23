@@ -160,14 +160,18 @@
       if (!item || typeof item !== "object" || Array.isArray(item) ||
           !Number.isInteger(item.streak) || item.streak < 0 || typeof item.mastered !== "boolean" ||
           !Number.isFinite(item.dueAt) || item.dueAt < 0 ||
-          !Number.isInteger(item.repetitions) || item.repetitions < 0) {
+          !Number.isInteger(item.repetitions) || item.repetitions < 0 ||
+          (item.ease !== undefined && (typeof item.ease !== "number" || !Number.isFinite(item.ease) || item.ease < 1.3)) ||
+          (item.interval !== undefined && (!Number.isInteger(item.interval) || item.interval < 0))) {
         throw new Error("Một mục tiến độ trong file sao lưu không hợp lệ.");
       }
       progress[id] = {
         streak: item.streak,
         mastered: item.mastered,
         dueAt: item.dueAt,
-        repetitions: item.repetitions
+        repetitions: item.repetitions,
+        interval: item.interval === undefined ? 0 : item.interval,
+        ease: item.ease === undefined ? 2.5 : item.ease
       };
     });
     knownIds.forEach(function (id) {
@@ -176,7 +180,9 @@
           streak: 0,
           mastered: false,
           dueAt: 0,
-          repetitions: 0
+          repetitions: 0,
+          interval: 0,
+          ease: 2.5
         };
       }
     });
@@ -212,12 +218,16 @@
           streak: item.streak,
           mastered: item.mastered,
           dueAt: item.dueAt,
-          repetitions: item.repetitions
+          repetitions: item.repetitions,
+          interval: item.interval || 0,
+          ease: item.ease || 2.5
         } : {
           streak: 0,
           mastered: false,
           dueAt: 0,
-          repetitions: 0
+          repetitions: 0,
+          interval: 0,
+          ease: 2.5
         };
       });
       const backup = {
@@ -356,7 +366,17 @@
   }
 
   function itemProgress(item) {
-    return state.progress[item.id] || { streak: 0, mastered: false, dueAt: 0, repetitions: 0 };
+    return state.progress[item.id] || { streak: 0, mastered: false, dueAt: 0, repetitions: 0, interval: 0, ease: 2.5 };
+  }
+
+  function dueReviewCount() {
+    const now = Date.now();
+    return curriculum.chapters.reduce(function (total, chapter) {
+      return total + chapterItems(chapter).filter(function (item) {
+        const progress = itemProgress(item);
+        return progress.mastered && progress.dueAt > 0 && progress.dueAt <= now;
+      }).length;
+    }, 0);
   }
 
   function chapterStats(chapter) {
@@ -451,6 +471,7 @@
     const activeStats = chapterStats(active);
     const dailyCount = state.dailyItems.length;
     const dailyPercent = Math.min(100, Math.round(dailyCount / state.dailyGoal * 100));
+    const dueCount = dueReviewCount();
     const daysLeft = Math.max(0, Math.ceil((new Date(2027, 3, 1) - new Date(new Date().getFullYear(), new Date().getMonth(), new Date().getDate())) / 86400000));
     return '<section class="hero"><div class="hero-content">' +
       '<div class="eyebrow">MỤC TIÊU · THÁNG 4/2027 · ' + daysLeft + ' NGÀY NỮA</div>' +
@@ -464,7 +485,11 @@
       statCard("CHUỖI NGÀY HỌC", state.streak, "ngày", state.lastStudyDate === todayKey ? "Bạn đã học hôm nay" : "Một chút hôm nay nhé") +
       statCard("ĐIỂM KINH NGHIỆM", state.xp, "XP", "Mỗi câu đúng nhận 10 XP") +
       '</div>' +
-      '<section class="section-head"><div><h2>Chương trình học</h2><p>Mở khóa lần lượt — chương sau chỉ mở khi chương trước đạt đúng 100%.</p></div>' +
+      '<section class="section-head"><div><h2>Chương trình học</h2><p>Mở khóa lần lượt — chương sau chỉ mở khi chương trước đạt đúng 100%.</p>' +
+      (dueCount > 0 ?
+        '<p class="lesson-meta">Cần ôn hôm nay: ' + dueCount + ' mục · <button class="text-button" type="button" data-action="start-study" data-chapter="' + active.id + '">Ôn ngay</button></p>' :
+        '<p class="lesson-meta">Không có mục cần ôn hôm nay</p>') +
+      '</div>' +
       '<button class="text-button" data-action="navigate" data-view="progress">Xem tiến độ →</button></section>' +
       renderChapterList() +
       '<section class="chapter-list-extra"><div class="section-head"><div><h2>Mục tiêu hằng ngày</h2><p>Đếm số từ/ký tự khác nhau bạn trả lời đúng hôm nay.</p></div></div>' +
@@ -680,6 +705,11 @@
     }
   }
 
+  function nextInterval(progress) {
+    if (!progress.interval) return 1;
+    return Math.min(365, Math.max(progress.interval + 1, Math.round(progress.interval * progress.ease)));
+  }
+
   function answerQuestion(choiceIndex) {
     if (ui.answer) return;
     const item = currentQuizItem();
@@ -704,11 +734,19 @@
         state.dailyItems.push(item.id);
         if (state.dailyItems.length === state.dailyGoal) notify("Đạt mục tiêu học hôm nay! Tuyệt vời.");
       }
-      progress.dueAt = progress.mastered ? Date.now() + Math.min(progress.repetitions, 7) * 86400000 : 0;
+      if (progress.mastered) {
+        progress.interval = nextInterval(progress);
+        progress.dueAt = Date.now() + progress.interval * 86400000;
+      } else {
+        progress.interval = 0;
+        progress.dueAt = 0;
+      }
     } else {
       progress.streak = 0;
       progress.mastered = false;
       progress.dueAt = 0;
+      progress.interval = 0;
+      progress.ease = Math.max(1.3, (progress.ease || 2.5) - 0.2);
     }
     state.progress[item.id] = progress;
     ui.answer = { correct: correct, selected: selected };
